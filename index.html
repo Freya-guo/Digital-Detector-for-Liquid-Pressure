@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>液体压强数字化探究器</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f8fc;
+    --card: #ffffff;
+    --primary: #2563eb;
+    --primary-light: #3b82f6;
+    --accent: #10b981;
+    --text: #1e293b;
+    --text-light: #64748b;
+    --border: #e2e8f0;
+    --shadow: 0 4px 16px rgba(30, 41, 59, 0.08);
+    --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .app {
+    display: block;
+    min-height: 100vh;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  /* ========== 顶部控制栏 ========== */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+    color: white;
+    padding: 0 28px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .topbar h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .topbar .subtitle {
+    font-size: 13px;
+    opacity: 0.85;
+    margin-left: 12px;
+  }
+  .topbar-right {
+    display: flex;
+    gap: 12px;
+  }
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary {
+    background: #10b981;
+    color: white;
+  }
+  .btn-primary:hover { box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4); }
+  .btn-reset {
+    background: rgba(255,255,255,0.18);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.35);
+  }
+  .btn-reset:hover { background: rgba(255,255,255,0.28); }
+  .btn-save {
+    background: #2563eb;
+    color: white;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .btn-save:hover { box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4); }
+  .btn-compare {
+    background: #8b5cf6;
+    color: white;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .btn-compare:hover { box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4); }
+  .btn-clear {
+    background: #ef4444;
+    color: white;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .btn-clear:hover { box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4); }
+
+  /* ========== 主体三栏 ========== */
+  .main {
+    display: grid;
+    grid-template-columns: 260px 1fr 320px;
+    gap: 12px;
+    margin-bottom: 12px;
+    transition: grid-template-columns 0.3s ease;
+  }
+  .main.utube-hidden {
+    grid-template-columns: 260px 1fr;
+  }
+  .main.utube-hidden .right-panel {
+    display: none;
+  }
+
+  .panel {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::before {
+    content: "";
+    width: 4px;
+    height: 18px;
+    background: var(--primary);
+    border-radius: 2px;
+  }
+
+  /* ========== 左侧控制面板 ========== */
+  .control-panel {
+    overflow-x: hidden;
+  }
+  .control-group { margin-bottom: 18px; }
+  .control-label {
+    font-size: 13px;
+    color: var(--text-light);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+  }
+  .btn-option {
+    flex: 1;
+    padding: 9px 0;
+    background: #f1f5f9;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    color: var(--text);
+  }
+  .btn-option:hover { background: #e2e8f0; }
+  .btn-option.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .slider-wrap { margin-top: 6px; }
+  input[type="range"] {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #e2e8f0;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--primary);
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+  }
+  .slider-value {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-light);
+    margin-top: 6px;
+  }
+  .slider-value span.val {
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  /* ========== 中间主视图 ========== */
+  .center-panel {
+    padding: 12px;
+    position: relative;
+    min-height: 380px;
+  }
+  #mainCanvas {
+    width: 100%;
+    min-height: 360px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+    cursor: grab;
+    display: block;
+    flex: 1;
+  }
+  #mainCanvas.dragging { cursor: grabbing; }
+  .pressure-readout {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(37, 99, 235, 0.95);
+    color: white;
+    padding: 10px 28px;
+    border-radius: 30px;
+    font-size: 20px;
+    font-weight: 700;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+    letter-spacing: 1px;
+  }
+  .pressure-readout .unit {
+    font-size: 13px;
+    opacity: 0.85;
+    margin-left: 6px;
+    font-weight: 400;
+  }
+  .depth-readout {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(16, 185, 129, 0.95);
+    color: white;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* ========== 右侧 U 型管 ========== */
+  .right-panel { padding: 12px; align-items: center; }
+  .utube-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .utube-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .utube-title::before {
+    content: "";
+    width: 4px; height: 18px;
+    background: #f59e0b;
+    border-radius: 2px;
+  }
+  .utube-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-light);
+    cursor: pointer;
+    user-select: none;
+  }
+  .utube-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #f59e0b;
+    cursor: pointer;
+  }
+  .utube-explain {
+    width: 100%;
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    color: #92400e;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 10px;
+    border-left: 4px solid #f59e0b;
+  }
+  #utubeCanvas {
+    width: 100%;
+    flex: 1;
+    border-radius: 10px;
+    background: #fefce8;
+    display: block;
+  }
+  .utube-diff {
+    margin-top: 10px;
+    background: #fef3c7;
+    color: #92400e;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .utube-diff .big { font-size: 18px; color: #d97706; font-weight: 800; }
+
+  /* ========== 底部数据区 ========== */
+  .bottom {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .chart-panel { padding: 12px 16px; display: flex; flex-direction: column; min-height: 180px; }
+
+  /* —— 对比 Tab 切换 —— */
+  .chart-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .chart-tab {
+    flex: 1;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text-light);
+    transition: all 0.2s;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .chart-tab:hover { background: #e2e8f0; color: var(--text); }
+  .chart-tab.active {
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  }
+
+  .chart-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .chart-container {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+  #phChart { width: 100% !important; height: 100% !important; }
+
+  .challenge-panel {
+    padding: 14px 16px;
+    overflow-y: auto;
+  }
+  .task-card {
+    background: #f8fafc;
+    border-left: 4px solid var(--primary);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    transition: all 0.3s;
+  }
+  .task-card.done {
+    background: #d1fae5;
+    border-left-color: #10b981;
+    color: #065f46;
+  }
+  .task-title {
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 3px;
+    color: var(--primary);
+  }
+  .task-card.done .task-title { color: #047857; }
+
+  .conclusion-box {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    animation: fadeIn 0.4s ease;
+  }
+  .conclusion-box .title {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fit-info {
+    display: flex;
+    justify-content: space-around;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text-light);
+  }
+  .fit-info .k-value { color: var(--primary); font-weight: 700; font-size: 16px; }
+
+  .toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(37, 99, 235, 0.95);
+    color: white;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+    z-index: 999;
+    animation: toastIn 0.3s ease;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+
+  .challenge-panel::-webkit-scrollbar { width: 6px; }
+  .challenge-panel::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- 顶部控制栏 -->
+  <header class="topbar">
+    <div>
+      <h1>💧 液体压强数字化探究器</h1>
+      <span class="subtitle">基于 p = ρgh 的可视化实验平台</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-reset" onclick="resetAll()">↻ 重置全部</button>
+    </div>
+  </header>
+
+  <!-- 主体三栏 -->
+  <div class="main" id="mainWrap">
+    <!-- 左侧控制面板 -->
+    <aside class="panel control-panel">
+      <div class="panel-title">控制面板</div>
+
+      <div class="control-group">
+        <div class="control-label">① 容器形状</div>
+        <div class="btn-row">
+          <button class="btn-option active" data-container="cylinder">直筒</button>
+          <button class="btn-option" data-container="cone">锥形</button>
+          <button class="btn-option" data-container="curved">弯曲</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">② 液体类型</div>
+        <div class="btn-row">
+          <button class="btn-option active" data-liquid="water">水</button>
+          <button class="btn-option" data-liquid="salt">盐水</button>
+          <button class="btn-option" data-liquid="oil">油</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">③ 重力加速度 g (m/s²)</div>
+        <div class="slider-wrap">
+          <input type="range" id="gSlider" min="1.6" max="24.8" step="0.1" value="9.8">
+          <div class="slider-value">
+            <span>月球 1.6</span>
+            <span class="val" id="gVal">9.8</span>
+            <span>木星 24.8</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">④ 液体密度 ρ 微调 (kg/m³)</div>
+        <div class="slider-wrap">
+          <input type="range" id="rhoSlider" min="500" max="1500" step="5" value="1000">
+          <div class="slider-value">
+            <span>500</span>
+            <span class="val" id="rhoVal">1000</span>
+            <span>1500</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group" style="margin-top:auto; background:#f1f5f9; border-radius:10px; padding:12px 12px 8px; font-size:12px; line-height:1.8; color:var(--text-light); max-height:120px; overflow-y:auto;">
+        <div style="font-weight:700; color:var(--primary); margin-bottom:6px;">📘 操作提示</div>
+        • 拖动中间画布探头 → 实时绘制曲线<br>
+        • 切换液体 / 容器 / g → 当前曲线清空<br>
+        • 点击"保存曲线"→ 记录当前液体<br>
+        • 保存 3 条后 → 查看对比总图
+      </div>
+
+      <div class="control-group" style="background:#fff7ed; border-radius:10px; padding:12px; border:1px solid #fed7aa;">
+        <label class="utube-toggle" style="color:#92400e; font-size:13px; font-weight:600;">
+          <input type="checkbox" id="utubeToggle" checked>
+          📊 显示 U 型管压强计
+        </label>
+        <div style="font-size:11px; color:#c2410c; margin-top:4px; line-height:1.5;">
+          隐藏后右侧空间将自动分配给中间画布
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中间主视图 -->
+    <div class="panel center-panel">
+      <canvas id="mainCanvas"></canvas>
+      <div class="pressure-readout">
+        p = <span id="pressureVal">0.00</span>
+        <span class="unit">kPa</span>
+      </div>
+      <div class="depth-readout">
+        深度 h = <span id="depthVal">0.00</span> m
+      </div>
+    </div>
+
+    <!-- 右侧 U 型管 -->
+    <div class="panel right-panel" id="rightPanel">
+      <div class="utube-header">
+        <div class="utube-title">U 型管压强计</div>
+      </div>
+      <div class="utube-explain">
+        💡 U型管原理：压强越大，两侧液面高度差 Δh 越大。同一深度，改变探头方向，Δh 不变，说明液体向各个方向都有压强。
+      </div>
+      <canvas id="utubeCanvas"></canvas>
+      <div class="utube-diff">
+        液面高度差 Δh = <span class="big" id="diffVal">0.00</span> cm
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部数据区 -->
+  <div class="bottom">
+    <div class="panel chart-panel">
+      <div class="panel-title">p — h 关系图像（压强与深度）</div>
+
+      <div class="chart-tabs">
+        <button class="chart-tab active" data-tab="liquid" onclick="switchTab('liquid')">💧 液体种类对比</button>
+        <button class="chart-tab" data-tab="container" onclick="switchTab('container')">🧪 容器形状对比</button>
+        <button class="chart-tab" data-tab="gravity" onclick="switchTab('gravity')">🌍 重力加速度对比</button>
+      </div>
+
+      <div class="chart-actions">
+        <button class="btn btn-save" id="btnSave" onclick="saveCurrentCurve()">💾 保存当前曲线</button>
+        <button class="btn btn-compare" id="btnCompare" onclick="showCompare()" style="display:none;">📈 查看对比总图</button>
+        <button class="btn btn-clear" onclick="clearAllSaved()">🗑️ 清除所有记录</button>
+      </div>
+      <div class="fit-info">
+        <span>实时点: <b id="pointCount">0</b></span>
+        <span>拟合斜率 k = <span class="k-value" id="slopeVal">—</span> Pa/m</span>
+        <span>理论 ρg = <b id="rhogVal">9800</b> Pa/m</span>
+        <span>已保存: <b id="savedCount">0</b> 条</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="phChart"></canvas>
+      </div>
+    </div>
+
+    <div class="panel challenge-panel">
+      <div class="panel-title">挑战模式</div>
+
+      <div id="conclusionArea"></div>
+
+      <div class="task-card" data-task="shape">
+        <div class="task-title">任务 1 · 换容器形状</div>
+        切换直筒 / 锥形 / 弯曲容器，保持探头深度不变 → 同深度压强变吗？
+      </div>
+      <div class="task-card" data-task="direction">
+        <div class="task-title">任务 2 · 改变探头方向</div>
+        同一深度下旋转探头（朝上、朝下、朝侧面）→ 压强变吗？
+      </div>
+      <div class="task-card" data-task="liquid">
+        <div class="task-title">任务 3 · 换液体类型</div>
+        同深度将水换成盐水或油 → 压强怎么变化？
+      </div>
+      <div class="task-card" data-task="gravity">
+        <div class="task-title">任务 4 · 改变 g</div>
+        将滑块移到月球 (1.6) 或木星 (24.8) → 压强怎么变？
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 液体压强数字化探究器 — 重构版
+ * 核心公式：p = ρ g h
+ * ============================================================ */
+
+/* ---------- 1. 全局状态（单一数据源） ---------- */
+const state = {
+  containerType: 'cylinder',
+  liquidType: 'water',
+  rho: 1000,
+  g: 9.8,
+  probe: { x: 0, y: 0, angle: 0, radius: 18 },
+  pressure: 0,
+  currentDepth: 0,
+  uTube: { leftLevel: 60, rightLevel: 60, targetLeft: 60, targetRight: 60 },
+
+  // —— 图表数据：实时曲线 + 多变量已保存曲线 ——
+  currentCurveData: [],              // 当前拖动过程中实时采集的点 [{h, p}]
+  globalChartData: {                 // 多变量对比数据（三个 Tab 各自独立保存）
+    liquid:    [],                   // 液体对比: [{name, key, color, data}]
+    container: [],                   // 容器对比: [{name, key, color, data}]
+    gravity:   []                    // 重力对比: [{name, key, color, data}]
+  },
+  activeTab: 'liquid',               // 当前激活的对比 Tab: 'liquid' | 'container' | 'gravity'
+  chartMode: 'realtime',             // 'realtime' | 'compare'
+  isUTubeVisible: true,
+
+  // —— 内部节流 & 拖拽状态 ——
+  dragging: false,
+  offsetY: 0,
+  lastChartUpdate: 0,                // 上次图表更新时间戳（ms）
+  CHART_THROTTLE_MS: 100,            // 图表更新节流：~10fps
+
+  // —— 挑战完成标记 ——
+  conclusionShown: { shape: false, direction: false, liquid: false, gravity: false }
+};
+
+/* 液体预设（颜色已更新为：水蓝 / 盐水紫 / 油橙）*/
+const LIQUIDS = {
+  water: { name: '水',   rho: 1000, color: 'rgba(37, 99, 235, 0.55)',  edge: '#2563eb', line: '#2563eb' },
+  salt:  { name: '盐水', rho: 1030, color: 'rgba(139, 92, 246, 0.55)', edge: '#8b5cf6', line: '#8b5cf6' },
+  oil:   { name: '油',   rho: 800,  color: 'rgba(245, 158, 11, 0.55)', edge: '#f59e0b', line: '#f59e0b' }
+};
+
+/* 容器预设（用于容器形状对比 Tab 的颜色区分）*/
+const CONTAINERS = {
+  cylinder: { name: '直筒容器', color: '#2563eb', line: '#2563eb' },
+  cone:     { name: '锥形容器', color: '#10b981', line: '#10b981' },
+  curved:   { name: '弯曲容器', color: '#f59e0b', line: '#f59e0b' }
+};
+
+/* 重力加速度预设（用于重力对比 Tab）*/
+const GRAVITIES = {
+  moon:    { name: '月球 g=1.6',  color: '#64748b', line: '#64748b', g: 1.6 },
+  earth:   { name: '地球 g=9.8',  color: '#2563eb', line: '#2563eb', g: 9.8 },
+  jupiter: { name: '木星 g=24.8', color: '#dc2626', line: '#dc2626', g: 24.8 }
+};
+
+/* Tab → 对应预设常量的映射 */
+const TAB_PRESETS = {
+  liquid:    LIQUIDS,
+  container: CONTAINERS,
+  gravity:   GRAVITIES
+};
+
+/* 每种对比类型下当前选中的变量 key（默认第一个）*/
+const TAB_DEFAULT_KEY = {
+  liquid:    'water',
+  container: 'cylinder',
+  gravity:   'earth'
+};
+
+/* ---------- 2. Canvas 高 DPI 适配 ---------- */
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+/* ---------- 3. 初始化 ---------- */
+const mainCanvas = document.getElementById('mainCanvas');
+const utubeCanvas = document.getElementById('utubeCanvas');
+let mainInfo, utubeInfo, chart;
+
+function init() {
+  mainInfo = setupCanvas(mainCanvas);
+  utubeInfo = setupCanvas(utubeCanvas);
+
+  const liquidTopY = 80;
+  state.probe.x = mainInfo.w / 2;
+  state.probe.y = liquidTopY + 100;
+
+  bindEvents();
+  initChart();        // 提前初始化 Chart.js
+  updateCompareBtn(); // 初始保存数量为 0，隐藏"对比总图"按钮
+
+  const mainWrap = document.getElementById('mainWrap');
+  let roPending = false;
+  const ro = new ResizeObserver(() => {
+    if (roPending) return;
+    roPending = true;
+    requestAnimationFrame(() => {
+      roPending = false;
+      mainInfo = setupCanvas(mainCanvas);
+      if (state.isUTubeVisible) utubeInfo = setupCanvas(utubeCanvas);
+      state.probe.x = mainInfo.w / 2;
+      if (chart) chart.resize();
+    });
+  });
+  ro.observe(mainWrap);
+  ro.observe(mainCanvas);
+  ro.observe(utubeCanvas);
+
+  requestAnimationFrame(renderLoop);
+}
+
+/* ---------- 4. 事件绑定 ---------- */
+function bindEvents() {
+  // 容器切换 —— 参数变化时清空当前曲线
+  document.querySelectorAll('.btn-option[data-container]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.btn-option[data-container]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.containerType = btn.dataset.container;
+      clearCurrentCurve();
+      checkChallenge('shape');
+    });
+  });
+
+  // 液体切换 —— 参数变化时清空当前曲线
+  document.querySelectorAll('.btn-option[data-liquid]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.btn-option[data-liquid]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.liquidType = btn.dataset.liquid;
+      state.rho = LIQUIDS[state.liquidType].rho;
+      document.getElementById('rhoSlider').value = state.rho;
+      document.getElementById('rhoVal').textContent = state.rho;
+      document.getElementById('rhogVal').textContent = (state.rho * state.g).toFixed(0);
+      clearCurrentCurve();
+      checkChallenge('liquid');
+    });
+  });
+
+  // g 滑块 —— 参数变化时清空当前曲线
+  document.getElementById('gSlider').addEventListener('input', e => {
+    state.g = parseFloat(e.target.value);
+    document.getElementById('gVal').textContent = state.g.toFixed(1);
+    document.getElementById('rhogVal').textContent = (state.rho * state.g).toFixed(0);
+    clearCurrentCurve();
+  });
+
+  // 密度微调 —— 参数变化时清空当前曲线
+  document.getElementById('rhoSlider').addEventListener('input', e => {
+    state.rho = parseFloat(e.target.value);
+    let matched = false;
+    for (const key of Object.keys(LIQUIDS)) {
+      if (Math.abs(state.rho - LIQUIDS[key].rho) < 5) {
+        state.liquidType = key;
+        document.querySelectorAll('.btn-option[data-liquid]').forEach(b => {
+          b.classList.toggle('active', b.dataset.liquid === key);
+        });
+        matched = true;
+        break;
+      }
+    }
+    document.getElementById('rhoVal').textContent = state.rho.toFixed(0);
+    document.getElementById('rhogVal').textContent = (state.rho * state.g).toFixed(0);
+    clearCurrentCurve();
+  });
+
+  // 探头拖动
+  mainCanvas.addEventListener('pointerdown', onProbeDown);
+  window.addEventListener('pointermove', onProbeMove);
+  window.addEventListener('pointerup', onProbeUp);
+  mainCanvas.addEventListener('dblclick', onProbeRotate);
+  mainCanvas.addEventListener('contextmenu', e => { e.preventDefault(); onProbeRotate(); });
+
+  // U 型管显示开关
+  document.getElementById('utubeToggle').addEventListener('change', e => {
+    state.isUTubeVisible = e.target.checked;
+    document.getElementById('mainWrap').classList.toggle('utube-hidden', !state.isUTubeVisible);
+  });
+
+  // 窗口 resize
+  window.addEventListener('resize', () => {
+    mainInfo = setupCanvas(mainCanvas);
+    if (state.isUTubeVisible) utubeInfo = setupCanvas(utubeCanvas);
+    state.probe.x = mainInfo.w / 2;
+    if (chart) chart.resize();
+  });
+}
+
+function onProbeDown(e) {
+  const rect = mainCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const dx = mx - state.probe.x;
+  const dy = my - state.probe.y;
+  if (Math.hypot(dx, dy) <= state.probe.radius + 6) {
+    state.dragging = true;
+    state.offsetY = dy;
+    mainCanvas.setPointerCapture(e.pointerId);
+    mainCanvas.classList.add('dragging');
+  }
+}
+function onProbeMove(e) {
+  if (!state.dragging) return;
+  const rect = mainCanvas.getBoundingClientRect();
+  const my = e.clientY - rect.top - state.offsetY;
+  const liquidTopY = getLiquidTopY();
+  const containerBottomY = getContainerBottomY();
+  state.probe.y = Math.max(liquidTopY + 10, Math.min(containerBottomY - 10, my));
+}
+function onProbeUp(e) {
+  if (state.dragging) {
+    state.dragging = false;
+    mainCanvas.releasePointerCapture?.(e.pointerId);
+    mainCanvas.classList.remove('dragging');
+    // 释放时也采一次点
+    collectChartPoint();
+  }
+}
+function onProbeRotate() {
+  const oldAngle = state.probe.angle;
+  state.probe.angle = (state.probe.angle + 90) % 360;
+  if (oldAngle !== state.probe.angle) checkChallenge('direction');
+}
+
+/* ---------- 5. 容器几何 ---------- */
+function getContainerGeometry() {
+  const w = mainInfo.w;
+  const cx = w / 2;
+  const topY = 40;
+  const bottomY = mainInfo.h - 40;
+  const topWidth = 180;
+  let bottomWidth = topWidth;
+  if (state.containerType === 'cone') bottomWidth = 60;
+  else if (state.containerType === 'curved') bottomWidth = 160;
+  return { cx, topY, bottomY, topWidth, bottomWidth };
+}
+function getLiquidTopY() { return 80; }
+function getContainerBottomY() {
+  const g = getContainerGeometry();
+  return g.bottomY - 12;
+}
+
+/* ---------- 6. 绘制容器 + 液体 ---------- */
+function drawContainerAndLiquid(ctx, w, h) {
+  const geo = getContainerGeometry();
+  const liquidTopY = getLiquidTopY();
+  const liquidBottomY = getContainerBottomY();
+  const liquidColor = LIQUIDS[state.liquidType].color;
+  const liquidEdge = LIQUIDS[state.liquidType].edge;
+
+  ctx.save();
+  ctx.beginPath();
+  const surfaceLeftX = geo.cx - geo.topWidth / 2;
+  const surfaceRightX = geo.cx + geo.topWidth / 2;
+  ctx.moveTo(surfaceLeftX, liquidTopY);
+
+  if (state.containerType === 'cylinder') {
+    ctx.lineTo(surfaceLeftX, liquidBottomY);
+  } else if (state.containerType === 'cone') {
+    ctx.lineTo(geo.cx - geo.bottomWidth / 2, liquidBottomY);
+  } else if (state.containerType === 'curved') {
+    const midY = liquidTopY + (liquidBottomY - liquidTopY) * 0.55;
+    const midWidth = geo.bottomWidth + 30;
+    ctx.bezierCurveTo(
+      geo.cx - geo.topWidth / 2 - 10, midY - 20,
+      geo.cx - midWidth / 2, midY,
+      geo.cx - geo.bottomWidth / 2, liquidBottomY
+    );
+  }
+
+  if (state.containerType === 'curved') {
+    ctx.quadraticCurveTo(geo.cx, liquidBottomY + 18, geo.cx + geo.bottomWidth / 2, liquidBottomY);
+  } else {
+    ctx.lineTo(geo.cx + geo.bottomWidth / 2, liquidBottomY);
+  }
+
+  if (state.containerType === 'cylinder' || state.containerType === 'cone') {
+    ctx.lineTo(surfaceRightX, liquidTopY);
+  } else if (state.containerType === 'curved') {
+    const midY = liquidTopY + (liquidBottomY - liquidTopY) * 0.55;
+    const midWidth = geo.bottomWidth + 30;
+    ctx.bezierCurveTo(
+      geo.cx + midWidth / 2, midY,
+      geo.cx + geo.topWidth / 2 + 10, midY - 20,
+      surfaceRightX, liquidTopY
+    );
+  }
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(0, liquidTopY, 0, liquidBottomY);
+  grad.addColorStop(0, liquidColor.replace(/[\d.]+\)$/, '0.35)'));
+  grad.addColorStop(1, liquidColor);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(surfaceLeftX, liquidTopY);
+  ctx.lineTo(surfaceRightX, liquidTopY);
+  ctx.strokeStyle = liquidEdge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let x = surfaceLeftX; x <= surfaceRightX; x += 4) {
+    const offset = Math.sin((x + Date.now() / 200) * 0.15) * 1.5;
+    if (x === surfaceLeftX) ctx.moveTo(x, liquidTopY + offset);
+    else ctx.lineTo(x, liquidTopY + offset);
+  }
+  ctx.strokeStyle = liquidEdge;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(geo.cx - geo.topWidth / 2, geo.topY);
+  if (state.containerType === 'cylinder') {
+    ctx.lineTo(geo.cx - geo.topWidth / 2, geo.bottomY);
+    ctx.lineTo(geo.cx + geo.topWidth / 2, geo.bottomY);
+    ctx.lineTo(geo.cx + geo.topWidth / 2, geo.topY);
+  } else if (state.containerType === 'cone') {
+    ctx.lineTo(geo.cx - geo.bottomWidth / 2, geo.bottomY);
+    ctx.lineTo(geo.cx + geo.bottomWidth / 2, geo.bottomY);
+    ctx.lineTo(geo.cx + geo.topWidth / 2, geo.topY);
+  } else if (state.containerType === 'curved') {
+    const midY = geo.topY + (geo.bottomY - geo.topY) * 0.55;
+    const midWidth = geo.bottomWidth + 30;
+    ctx.bezierCurveTo(
+      geo.cx - geo.topWidth / 2 - 10, midY - 20,
+      geo.cx - midWidth / 2, midY,
+      geo.cx - geo.bottomWidth / 2, geo.bottomY
+    );
+    ctx.quadraticCurveTo(geo.cx, geo.bottomY + 14, geo.cx + geo.bottomWidth / 2, geo.bottomY);
+    ctx.bezierCurveTo(
+      geo.cx + midWidth / 2, midY,
+      geo.cx + geo.topWidth / 2 + 10, midY - 20,
+      geo.cx + geo.topWidth / 2, geo.topY
+    );
+  }
+  ctx.closePath();
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(geo.cx - geo.topWidth / 2 - 12, geo.topY - 2);
+  ctx.lineTo(geo.cx - geo.topWidth / 2, geo.topY);
+  ctx.moveTo(geo.cx + geo.topWidth / 2, geo.topY);
+  ctx.lineTo(geo.cx + geo.topWidth / 2 + 12, geo.topY - 2);
+  ctx.stroke();
+  ctx.restore();
+
+  drawDepthScale(ctx, geo);
+}
+
+function drawDepthScale(ctx, geo) {
+  const liquidTopY = getLiquidTopY();
+  const bottomY = getContainerBottomY();
+  const rulerX = geo.cx + geo.topWidth / 2 + 24;
+  const maxDepthPx = bottomY - liquidTopY;
+  ctx.save();
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#64748b';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  for (let cm = 0; cm <= 30; cm += 5) {
+    const y = liquidTopY + (cm / 30) * maxDepthPx;
+    ctx.beginPath();
+    ctx.moveTo(rulerX, y);
+    ctx.lineTo(rulerX + (cm % 10 === 0 ? 12 : 7), y);
+    ctx.stroke();
+    if (cm % 10 === 0) ctx.fillText(`${cm}cm`, rulerX + 15, y + 4);
+  }
+  ctx.fillStyle = '#059669';
+  ctx.beginPath();
+  ctx.moveTo(rulerX - 4, liquidTopY);
+  ctx.lineTo(rulerX - 10, liquidTopY - 4);
+  ctx.lineTo(rulerX - 10, liquidTopY + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- 7. 绘制探头 ---------- */
+function drawProbe(ctx) {
+  const { x, y, angle } = state.probe;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((angle * Math.PI) / 180);
+  const bodyLen = 48;
+  const bodyW = 20;
+
+  ctx.beginPath();
+  ctx.moveTo(-bodyLen / 2, 0);
+  ctx.lineTo(-bodyLen / 2 - 60, 0);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-bodyLen / 2, -bodyW / 2, bodyLen, bodyW, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(bodyLen / 2, 0, bodyW / 2 + 2, 0, Math.PI * 2);
+  const membraneGrad = ctx.createRadialGradient(bodyLen / 2, 0, 2, bodyLen / 2, 0, bodyW / 2 + 2);
+  membraneGrad.addColorStop(0, '#f87171');
+  membraneGrad.addColorStop(1, '#dc2626');
+  ctx.fillStyle = membraneGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 1;
+  for (let r = 3; r < bodyW / 2; r += 3) {
+    ctx.beginPath();
+    ctx.arc(bodyLen / 2, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = '#92400e';
+  ctx.beginPath();
+  ctx.rect(-bodyLen / 2 - 64, -5, 12, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- 8. 绘制 U 型管 ---------- */
+function drawUTube(ctx, w, h) {
+  if (!state.isUTubeVisible) return;
+  ctx.clearRect(0, 0, w, h);
+
+  const tubeWidth = 44;
+  const gap = 18;
+  const wall = 4;
+  const centerX = w / 2;
+  const leftX = centerX - tubeWidth - gap / 2;
+  const rightX = centerX + gap / 2;
+  const topY = 30;
+  const bottomY = h - 60;
+  const curveDepth = 48;
+  const curveBottom = bottomY + curveDepth;
+  const innerW = tubeWidth - wall * 2;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+  ctx.beginPath();
+  ctx.roundRect(leftX, topY, tubeWidth, bottomY - topY + 4, 8);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(rightX, topY, tubeWidth, bottomY - topY + 4, 8);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(leftX + tubeWidth / 2, bottomY);
+  ctx.bezierCurveTo(
+    leftX + tubeWidth / 2, curveBottom,
+    rightX + tubeWidth / 2, curveBottom,
+    rightX + tubeWidth / 2, bottomY
+  );
+  ctx.lineWidth = tubeWidth;
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.roundRect(leftX, topY, tubeWidth, bottomY - topY + 4, 8);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(rightX, topY, tubeWidth, bottomY - topY + 4, 8);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(leftX, bottomY);
+  ctx.bezierCurveTo(
+    leftX, curveBottom + tubeWidth / 2,
+    rightX + tubeWidth, curveBottom + tubeWidth / 2,
+    rightX + tubeWidth, bottomY
+  );
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(leftX + tubeWidth, bottomY);
+  ctx.bezierCurveTo(
+    leftX + tubeWidth, curveBottom - tubeWidth / 2,
+    rightX, curveBottom - tubeWidth / 2,
+    rightX, bottomY
+  );
+  ctx.stroke();
+  ctx.restore();
+
+  function buildFullClipPath() {
+    ctx.beginPath();
+    ctx.moveTo(leftX + wall, topY);
+    ctx.lineTo(leftX + wall, bottomY);
+    ctx.bezierCurveTo(
+      leftX + wall, curveBottom,
+      rightX + tubeWidth - wall, curveBottom,
+      rightX + tubeWidth - wall, bottomY
+    );
+    ctx.lineTo(rightX + tubeWidth - wall, topY);
+    ctx.lineTo(leftX + wall, topY);
+    ctx.closePath();
+  }
+
+  const leftSurfaceY = topY + state.uTube.leftLevel;
+  const rightSurfaceY = topY + state.uTube.rightLevel;
+
+  ctx.save();
+  buildFullClipPath();
+  ctx.clip();
+  const leftFillW = centerX - (leftX + wall);
+  const redGrad = ctx.createLinearGradient(0, leftSurfaceY, 0, h);
+  redGrad.addColorStop(0, '#fca5a5');
+  redGrad.addColorStop(0.15, '#ef4444');
+  redGrad.addColorStop(1, '#991b1b');
+  ctx.fillStyle = redGrad;
+  ctx.fillRect(leftX + wall, leftSurfaceY, leftFillW, h - leftSurfaceY);
+  ctx.fillStyle = '#fecaca';
+  ctx.beginPath();
+  ctx.ellipse(leftX + tubeWidth / 2, leftSurfaceY, innerW / 2, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(leftX + wall + innerW * 0.35, leftSurfaceY + 3, innerW * 0.25, 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  buildFullClipPath();
+  ctx.clip();
+  const blueFillX = centerX;
+  const blueFillW = (rightX + tubeWidth - wall) - centerX;
+  const blueGrad = ctx.createLinearGradient(0, rightSurfaceY, 0, h);
+  blueGrad.addColorStop(0, '#93c5fd');
+  blueGrad.addColorStop(0.15, '#3b82f6');
+  blueGrad.addColorStop(1, '#1e3a8a');
+  ctx.fillStyle = blueGrad;
+  ctx.fillRect(blueFillX, rightSurfaceY, blueFillW, h - rightSurfaceY);
+  ctx.fillStyle = '#bfdbfe';
+  ctx.beginPath();
+  ctx.ellipse(rightX + tubeWidth / 2, rightSurfaceY, innerW / 2, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(rightX + wall + innerW * 0.65, rightSurfaceY + 3, innerW * 0.25, 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = '#fefce8';
+  ctx.fillRect(leftX + tubeWidth, topY, gap, h - topY);
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(leftX + wall + 3, topY + 4);
+  ctx.lineTo(leftX + wall + 3, bottomY - 6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(leftX + tubeWidth - wall - 3, topY + 4);
+  ctx.lineTo(leftX + tubeWidth - wall - 3, bottomY - 6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rightX + wall + 3, topY + 4);
+  ctx.lineTo(rightX + wall + 3, bottomY - 6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rightX + tubeWidth - wall - 3, topY + 4);
+  ctx.lineTo(rightX + tubeWidth - wall - 3, bottomY - 6);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 4]);
+  const tickCount = 5;
+  for (let i = 1; i <= tickCount; i++) {
+    const ty = topY + (bottomY - topY) * (i / (tickCount + 1));
+    ctx.beginPath();
+    ctx.moveTo(leftX + tubeWidth + 4, ty);
+    ctx.lineTo(rightX - 4, ty);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  ctx.save();
+  const diffPx = Math.abs(leftSurfaceY - rightSurfaceY);
+  if (diffPx > 4) {
+    const xPos = Math.min(rightX + tubeWidth + 14, w - 62);
+    const topMark = Math.min(leftSurfaceY, rightSurfaceY);
+    const botMark = Math.max(leftSurfaceY, rightSurfaceY);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(xPos, topMark); ctx.lineTo(xPos + 22, topMark);
+    ctx.moveTo(xPos, botMark); ctx.lineTo(xPos + 22, botMark);
+    ctx.moveTo(xPos + 11, topMark); ctx.lineTo(xPos + 11, botMark);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    roundRect(ctx, xPos - 12, (topMark + botMark) / 2 - 10, 46, 20, 6, true, false);
+    ctx.fillStyle = '#d97706';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Δh', xPos + 11, (topMark + botMark) / 2);
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(239,68,68,0.1)';
+  roundRect(ctx, leftX - 4, topY - 24, tubeWidth + 8, 18, 6, true, false);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('● 受压侧', leftX + tubeWidth / 2, topY - 10);
+  ctx.fillStyle = 'rgba(59,130,246,0.1)';
+  roundRect(ctx, rightX - 4, topY - 24, tubeWidth + 8, 18, 6, true, false);
+  ctx.fillStyle = '#2563eb';
+  ctx.fillText('● 参考侧', rightX + tubeWidth / 2, topY - 10);
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(37,99,235,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(leftX + tubeWidth / 2, topY - 6);
+  ctx.lineTo(leftX + tubeWidth / 2, topY + 4);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rightX + tubeWidth / 2, topY - 6);
+  ctx.lineTo(rightX + tubeWidth / 2, topY + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  if (w < 2 * r) r = w / 2;
+  if (h < 2 * r) r = h / 2;
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+}
+
+function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  roundRectPath(ctx, x, y, w, h, r);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+/* ---------- 9. 物理计算 ---------- */
+function computePressure() {
+  const liquidTopY = getLiquidTopY();
+  const bottomY = getContainerBottomY();
+  const maxDepthPx = bottomY - liquidTopY;
+  const hPx = state.probe.y - liquidTopY;
+  // 像素 → 米：最大深度 30 cm 对应 maxDepthPx 像素
+  const h = Math.max(0, hPx / maxDepthPx * 0.30);
+
+  // 液体压强公式：p = ρ (kg/m³) × g (m/s²) × h (m)
+  // 结果单位：Pa
+  const p = state.rho * state.g * h;
+
+  state.pressure = p;
+  state.currentDepth = h;
+
+  // U 型管：让液面差视觉上与深度 1:1 映射
+  state.uTube.targetDiff = hPx * 0.8;
+  const baseLevel = 60;
+  const diff = state.uTube.targetDiff;
+  state.uTube.targetLeft = baseLevel - diff / 2;
+  state.uTube.targetRight = baseLevel + diff / 2;
+}
+
+/* ---------- 10. 渲染循环 ---------- */
+function renderLoop() {
+  computePressure();
+  updateReadouts();
+
+  // 节流采集实时点（拖动时）和更新图表
+  collectChartPoint();
+
+  // U 型管 lerp 平滑动画（仅可见时）
+  if (state.isUTubeVisible) {
+    state.uTube.leftLevel += (state.uTube.targetLeft - state.uTube.leftLevel) * 0.12;
+    state.uTube.rightLevel += (state.uTube.targetRight - state.uTube.rightLevel) * 0.12;
+  }
+
+  // 主画布
+  ctx1 = mainInfo.ctx;
+  ctx1.clearRect(0, 0, mainInfo.w, mainInfo.h);
+  drawContainerAndLiquid(ctx1, mainInfo.w, mainInfo.h);
+  drawProbe(ctx1);
+
+  // U 型管画布（隐藏时跳过 clear + draw）
+  if (state.isUTubeVisible) {
+    utubeInfo = setupCanvas(utubeCanvas); // 确保尺寸正确
+    ctx2 = utubeInfo.ctx;
+    ctx2.clearRect(0, 0, utubeInfo.w, utubeInfo.h);
+    drawUTube(ctx2, utubeInfo.w, utubeInfo.h);
+  }
+
+  requestAnimationFrame(renderLoop);
+}
+
+/* ---------- 11. 读数面板更新 ---------- */
+let ctx1, ctx2;
+function updateReadouts() {
+  document.getElementById('pressureVal').textContent = (state.pressure / 1000).toFixed(2);
+  document.getElementById('depthVal').textContent = state.currentDepth.toFixed(3);
+
+  if (state.isUTubeVisible) {
+    const diffPx = Math.abs(state.uTube.rightLevel - state.uTube.leftLevel);
+    const diffCm = diffPx / 200 * 20;
+    document.getElementById('diffVal').textContent = diffCm.toFixed(2);
+  }
+}
+
+/* ---------- 12. 图表：实时采集 + 节流更新 ---------- */
+
+// 每次调用采一个点，但图表 update 用 100ms 节流（防止卡顿）
+function collectChartPoint() {
+  const now = performance.now();
+  // 节流：只在拖动时采集；静置时只保留最新点（不断刷新末尾）
+  if (state.dragging) {
+    const last = state.currentCurveData[state.currentCurveData.length - 1];
+    // 去重：和上一个点深度差 > 1mm 才加入（避免堆积）
+    if (!last || Math.abs(state.currentDepth - last.h) > 0.001) {
+      state.currentCurveData.push({ h: state.currentDepth, p: state.pressure });
+    } else if (last) {
+      // 同一位置刷新压强（密度/g 变化时数值会变）
+      last.p = state.pressure;
+    }
+  } else {
+    // 未拖动但有实时点时，仍然可以继续刷新末尾（让密度/g 变化即时生效）
+    const last = state.currentCurveData[state.currentCurveData.length - 1];
+    if (last) last.p = state.pressure;
+  }
+
+  if (now - state.lastChartUpdate >= state.CHART_THROTTLE_MS) {
+    state.lastChartUpdate = now;
+    updateChart();
+  }
+}
+
+// 参数变化时清空当前实时曲线（但保留已保存的对比数据 globalChartData）
+function clearCurrentCurve() {
+  state.currentCurveData = [];
+  if (chart && state.chartMode === 'realtime') {
+    chart.data.datasets[0].data = [];
+    chart.data.datasets[1].data = [];
+    chart.update('none');
+    document.getElementById('pointCount').textContent = 0;
+    document.getElementById('slopeVal').textContent = '—';
+  }
+}
+
+/* ---------- 13. Chart.js 初始化 ---------- */
+function initChart() {
+  const ctx = document.getElementById('phChart').getContext('2d');
+
+  const liquidInfo = LIQUIDS[state.liquidType];
+  const currentLineColor = liquidInfo.line;
+
+  chart = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        {
+          label: `当前曲线 (${liquidInfo.name})`,
+          data: [],
+          backgroundColor: currentLineColor,
+          borderColor: currentLineColor,
+          showLine: true,
+          pointRadius: 4,
+          pointHoverRadius: 7,
+          borderWidth: 2,
+          tension: 0.1,
+          fill: false
+        },
+        {
+          label: '线性拟合 p = kh',
+          data: [],
+          type: 'line',
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 120 },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { font: { size: 12, weight: 600 }, boxWidth: 18 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const h = ctx.parsed.x.toFixed(3);
+              const pKPa = (ctx.parsed.y / 1000).toFixed(2);
+              return `h = ${h} m, p = ${pKPa} kPa`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: '深度 h (m)', font: { size: 13, weight: 700 } },
+          beginAtZero: true,
+          grid: { color: '#e2e8f0' }
+        },
+        y: {
+          title: { display: true, text: '压强 p (Pa)', font: { size: 13, weight: 700 } },
+          beginAtZero: true,
+          grid: { color: '#e2e8f0' }
+        }
+      }
+    }
+  });
+
+  updateSavedCount();
+  updateCompareBtn();
+  updateSaveBtnLabel();
+}
+
+/* 根据 activeTab 获取当前实验的预设信息（名称、颜色、唯一 key）*/
+function getCurrentPresetInfo() {
+  const tab = state.activeTab;
+  if (tab === 'liquid') {
+    const p = LIQUIDS[state.liquidType];
+    return { name: p.name, key: state.liquidType, line: p.line };
+  }
+  if (tab === 'container') {
+    const p = CONTAINERS[state.containerType];
+    return { name: p.name, key: state.containerType, line: p.line };
+  }
+  // gravity：找最接近当前 g 值的预设
+  let bestKey = 'earth', bestDiff = Infinity;
+  for (const [k, v] of Object.entries(GRAVITIES)) {
+    const d = Math.abs(v.g - state.g);
+    if (d < bestDiff) { bestDiff = d; bestKey = k; }
+  }
+  const p = GRAVITIES[bestKey];
+  return { name: p.name, key: bestKey, line: p.line };
+}
+
+/* 获取 activeTab 对应数组的当前保存条目数量 */
+function getCurrentSavedArray() {
+  return state.globalChartData[state.activeTab];
+}
+
+/* 更新底部保存计数（显示当前 Tab 的已保存条数）*/
+function updateSavedCount() {
+  document.getElementById('savedCount').textContent = getCurrentSavedArray().length;
+}
+
+/* 更新保存按钮文案（根据当前 Tab 动态提示）*/
+function updateSaveBtnLabel() {
+  const labels = {
+    liquid:    '💾 保存当前液体曲线',
+    container: '💾 保存当前容器曲线',
+    gravity:   '💾 保存当前重力曲线'
+  };
+  document.getElementById('btnSave').textContent = labels[state.activeTab];
+}
+
+/* ---------- 14. 实时曲线 / 对比 模式切换 ---------- */
+function updateChart() {
+  if (!chart || state.chartMode !== 'realtime') return;
+
+  // 根据当前 Tab 获取预设信息，动态更新 Dataset[0] 的 label 和颜色
+  const info = getCurrentPresetInfo();
+  chart.data.datasets[0].label = `当前曲线 (${info.name})`;
+  chart.data.datasets[0].backgroundColor = info.line;
+  chart.data.datasets[0].borderColor = info.line;
+
+  // Dataset[0]：当前实时曲线
+  chart.data.datasets[0].data = state.currentCurveData.map(d => ({ x: d.h, y: d.p }));
+  document.getElementById('pointCount').textContent = state.currentCurveData.length;
+
+  // Dataset[1]：过原点线性拟合 p = k h
+  if (state.currentCurveData.length >= 2) {
+    let sumXY = 0, sumXX = 0;
+    for (const d of state.currentCurveData) {
+      sumXY += d.h * d.p;
+      sumXX += d.h * d.h;
+    }
+    const k = sumXY / sumXX;
+    document.getElementById('slopeVal').textContent = k.toFixed(1);
+    const maxH = Math.max(...state.currentCurveData.map(d => d.h)) * 1.1 || 0.35;
+    chart.data.datasets[1].data = [{ x: 0, y: 0 }, { x: maxH, y: k * maxH }];
+  } else {
+    document.getElementById('slopeVal').textContent = '—';
+    chart.data.datasets[1].data = [];
+  }
+
+  chart.update('none');   // 无动画更新，配合节流实现平滑低耗
+}
+
+/* ---------- 15. 保存当前曲线（多 Tab 通用）---------- */
+function saveCurrentCurve() {
+  if (state.currentCurveData.length < 2) {
+    showToast('⚠️ 请先拖动探头采集数据点（至少 2 个）');
+    return;
+  }
+
+  const info = getCurrentPresetInfo();
+  const arr = getCurrentSavedArray();
+
+  // 同一 Tab 下同一种变量如果已保存过，先移除旧的
+  state.globalChartData[state.activeTab] = arr.filter(s => s.key !== info.key);
+  const newArr = state.globalChartData[state.activeTab];
+
+  newArr.push({
+    name: info.name,
+    key: info.key,
+    color: info.line,
+    data: state.currentCurveData.map(d => ({ ...d }))
+  });
+
+  updateSavedCount();
+  updateCompareBtn();
+
+  const tabMsg = {
+    liquid:    '请切换下一种液体进行实验',
+    container: '请切换下一个容器进行实验',
+    gravity:   '请切换下一个重力值进行实验'
+  };
+  showToast(`✅ ${info.name}曲线已保存，${tabMsg[state.activeTab]}`);
+
+  // 保存后清空当前曲线，方便学生切换下一个变量
+  clearCurrentCurve();
+}
+
+/* 控制"查看对比总图"按钮显隐（按当前 Tab 判断）*/
+function updateCompareBtn() {
+  const btn = document.getElementById('btnCompare');
+  btn.style.display = getCurrentSavedArray().length >= 3 ? 'inline-block' : 'none';
+}
+
+/* ---------- 16. 查看对比总图（按 activeTab 渲染）---------- */
+function showCompare() {
+  const arr = getCurrentSavedArray();
+  if (arr.length < 2) {
+    showToast('⚠️ 至少需要保存 2 条曲线才能对比');
+    return;
+  }
+
+  state.chartMode = 'compare';
+
+  // 根据当前 Tab 生成图例 label 后缀
+  const suffixMap = {
+    liquid:    s => ` (ρ ≈ ${LIQUIDS[s.key].rho} kg/m³)`,
+    container: s => '',
+    gravity:   s => ` (g = ${GRAVITIES[s.key].g})`
+  };
+
+  chart.data.datasets = arr.map(s => ({
+    label: s.name + (suffixMap[state.activeTab] ? suffixMap[state.activeTab](s) : ''),
+    data: s.data.map(d => ({ x: d.h, y: d.p })),
+    backgroundColor: s.color,
+    borderColor: s.color,
+    showLine: true,
+    pointRadius: 4,
+    pointHoverRadius: 7,
+    borderWidth: 2.5,
+    tension: 0.1,
+    fill: false
+  }));
+
+  chart.options.plugins.legend.display = true;
+  chart.update();
+
+  const tabToast = {
+    liquid:    '📈 液体对比：三条曲线分别代表水、盐水、油',
+    container: '📈 容器对比：三条曲线分别代表直筒、锥形、弯曲（理论上应重合）',
+    gravity:   '📈 重力对比：三条曲线分别代表月球、地球、木星（g 越大斜率越大）'
+  };
+  showToast(tabToast[state.activeTab]);
+}
+
+/* ---------- 17. 清除所有保存（清空全部三个 Tab）---------- */
+function clearAllSaved() {
+  state.globalChartData = { liquid: [], container: [], gravity: [] };
+  state.chartMode = 'realtime';
+  updateSavedCount();
+  updateCompareBtn();
+  rebuildRealtimeDatasets();
+  showToast('🗑️ 已清除所有保存，可重新开始实验');
+}
+
+/* 重建实时模式的 datasets（从任何模式回到实时都调用它）*/
+function rebuildRealtimeDatasets() {
+  if (!chart) return;
+  const info = getCurrentPresetInfo();
+  chart.data.datasets = [
+    {
+      label: `当前曲线 (${info.name})`,
+      data: [],
+      backgroundColor: info.line,
+      borderColor: info.line,
+      showLine: true, pointRadius: 4, pointHoverRadius: 7,
+      borderWidth: 2, tension: 0.1, fill: false
+    },
+    {
+      label: '线性拟合 p = kh',
+      data: [],
+      type: 'line',
+      borderColor: '#ef4444',
+      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+      borderWidth: 2, borderDash: [6, 4], pointRadius: 0, fill: false
+    }
+  ];
+  chart.options.plugins.legend.display = true;
+  chart.update();
+}
+
+/* ---------- 17.5 切换对比 Tab ---------- */
+function switchTab(tabKey) {
+  if (!['liquid', 'container', 'gravity'].includes(tabKey)) return;
+  if (tabKey === state.activeTab && state.chartMode === 'realtime') return;
+
+  state.activeTab = tabKey;
+
+  // 更新 Tab 按钮 active 样式
+  document.querySelectorAll('.chart-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabKey);
+  });
+
+  // 切换 Tab 时清空当前实时曲线
+  clearCurrentCurve();
+  state.chartMode = 'realtime';
+
+  // 更新 UI
+  updateSaveBtnLabel();
+  updateSavedCount();
+  updateCompareBtn();
+  rebuildRealtimeDatasets();
+
+  const tabTip = {
+    liquid:    '💧 液体对比：请依次选择水、盐水、油拖动探头采集后保存',
+    container: '🧪 容器对比：请依次切换直筒、锥形、弯曲容器采集后保存',
+    gravity:   '🌍 重力对比：请依次切换月球、地球、木星 g 值采集后保存'
+  };
+  showToast(tabTip[tabKey]);
+}
+
+/* ---------- 18. Toast 提示 ---------- */
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; }, 2200);
+  setTimeout(() => t.remove(), 2600);
+}
+
+/* ---------- 19. 重置 ---------- */
+function resetAll() {
+  state.probe.y = getLiquidTopY() + 100;
+  state.probe.angle = 0;
+  state.currentCurveData = [];
+  state.globalChartData = { liquid: [], container: [], gravity: [] };
+  state.chartMode = 'realtime';
+  state.activeTab = 'liquid';
+  state.uTube.leftLevel = 60;
+  state.uTube.rightLevel = 60;
+
+  // 恢复默认液体
+  state.liquidType = 'water';
+  state.rho = 1000;
+  state.g = 9.8;
+  document.querySelectorAll('.btn-option[data-liquid]').forEach(b => {
+    b.classList.toggle('active', b.dataset.liquid === 'water');
+  });
+  document.getElementById('rhoSlider').value = 1000;
+  document.getElementById('rhoVal').textContent = 1000;
+  document.getElementById('gSlider').value = 9.8;
+  document.getElementById('gVal').textContent = '9.8';
+  document.getElementById('rhogVal').textContent = '9800';
+
+  // 重置 Tab 按钮
+  document.querySelectorAll('.chart-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === 'liquid');
+  });
+
+  rebuildRealtimeDatasets();
+
+  document.getElementById('pointCount').textContent = 0;
+  document.getElementById('slopeVal').textContent = '—';
+  updateSavedCount();
+  updateCompareBtn();
+  updateSaveBtnLabel();
+
+  document.querySelectorAll('.task-card').forEach(c => c.classList.remove('done'));
+  document.getElementById('conclusionArea').innerHTML = '';
+  state.conclusionShown = { shape: false, direction: false, liquid: false, gravity: false };
+
+  showToast('🔄 已重置为初始状态');
+}
+
+/* ---------- 20. 挑战检测 ---------- */
+function checkChallenge(type) {
+  const card = document.querySelector(`.task-card[data-task="${type}"]`);
+  if (!card || card.classList.contains('done')) return;
+  card.classList.add('done');
+  showConclusion(type);
+}
+
+function showConclusion(type) {
+  if (state.conclusionShown[type]) return;
+  state.conclusionShown[type] = true;
+
+  const conclusions = {
+    shape:     '✅ 结论：同深度下，无论容器形状如何，液体压强都相等！这叫做"帕斯卡桶裂实验"原理。',
+    direction: '✅ 结论：压强与探头方向无关！液体向各个方向都有压强，只取决于深度。',
+    liquid:    '✅ 结论：深度相同时，液体密度ρ越大，压强p越大。盐水 > 水 > 油。',
+    gravity:   '✅ 结论：g 越大压强越大。在木星上同样深度的压强是地球上的 2.5 倍！'
+  };
+
+  const area = document.getElementById('conclusionArea');
+  const div = document.createElement('div');
+  div.className = 'conclusion-box';
+  div.innerHTML = `<div class="title">📘 ${conclusions[type].split('：')[0]}</div>${conclusions[type].split('：').slice(1).join('：')}`;
+  area.appendChild(div);
+  setTimeout(() => { div.style.opacity = '0.9'; }, 3000);
+}
+
+/* ---------- 启动 ---------- */
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
